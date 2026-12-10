@@ -93,10 +93,10 @@ class handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path.startswith("/api/setup"):
-            return self.setup()
+            return self.connect_telegram()
         self._reply("Link checker bot is awake. Open /api/setup to connect Telegram.")
 
-    def setup(self):
+    def connect_telegram(self):
         token = TOKEN
         if not token:
             return self._reply("TELEGRAM_TOKEN isn't set yet. Add it in Vercel → Settings → "
