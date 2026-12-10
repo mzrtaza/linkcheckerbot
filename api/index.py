@@ -1,9 +1,9 @@
 """
-Free Vercel version of the bot.
+Free Vercel version of the bot. Vercel runs this one file.
 
-Instead of running all the time, Vercel wakes this file up each time
-Telegram sends it a message (a "webhook"). It checks the links, replies,
-and goes back to sleep. Open /api/setup once to connect it to Telegram.
+  POST /api/telegram   Telegram sends each new message here. The bot
+                       checks the links, replies, and goes back to sleep.
+  GET  /api/setup      Open once in a browser to connect Telegram to it.
 """
 
 import asyncio
@@ -92,7 +92,36 @@ class handler(BaseHTTPRequestHandler):
         self.wfile.write(b"ok")
 
     def do_GET(self):
+        if self.path.startswith("/api/setup"):
+            return self.setup()
+        self._reply("Link checker bot is awake. Open /api/setup to connect Telegram.")
+
+    def setup(self):
+        token = TOKEN
+        if not token:
+            return self._reply("TELEGRAM_TOKEN isn't set yet. Add it in Vercel → Settings → "
+                               "Environment Variables, then redeploy and open this page again.")
+        if not os.environ.get("ANTHROPIC_API_KEY"):
+            return self._reply("ANTHROPIC_API_KEY isn't set yet. Add it in Vercel → Settings → "
+                               "Environment Variables, then redeploy and open this page again.")
+
+        host = self.headers.get("Host")
+        r = httpx.post(f"https://api.telegram.org/bot{token}/setWebhook", json={
+            "url": f"https://{host}/api/telegram",
+            "secret_token": SECRET,
+            "allowed_updates": ["message"],
+            "drop_pending_updates": True,
+        }, timeout=15)
+        result = r.json()
+        if result.get("ok"):
+            self._reply(f"Done. Telegram will now send messages to https://{host}/api/telegram\n\n"
+                        "Go to your bot in Telegram and send it a link.")
+        else:
+            self._reply("Telegram said no: " + json.dumps(result.get("description")) +
+                        "\n\nCheck TELEGRAM_TOKEN is the full token from @BotFather.")
+
+    def _reply(self, text: str):
         self.send_response(200)
-        self.send_header("Content-Type", "text/plain")
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
         self.end_headers()
-        self.wfile.write(b"Link checker bot is awake. Open /api/setup to connect Telegram.")
+        self.wfile.write(text.encode())

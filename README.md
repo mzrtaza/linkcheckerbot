@@ -79,7 +79,7 @@ Everyone sends the bot `/myid`. Put all the IDs in `ALLOWED_USER_IDS` and restar
 
 ## Run it 24/7 for free (Vercel)
 
-On Vercel the bot doesn't run all the time. Telegram wakes it up for each message (`api/telegram.py`), so it fits Vercel's free plan.
+On Vercel the bot doesn't run all the time. Telegram wakes it up for each message (`api/index.py`), so it fits Vercel's free plan.
 
 1. Vercel project → Settings → Environment Variables. Add the same names as in `.env.example` (at least `TELEGRAM_TOKEN` and `ANTHROPIC_API_KEY`).
 2. Deployments → latest → Redeploy, so it picks up the variables.

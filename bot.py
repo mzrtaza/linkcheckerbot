@@ -1,6 +1,6 @@
 """
 Always-on version of the bot (your Mac, Railway or Heroku).
-For the free Vercel version, see api/telegram.py instead.
+For the free Vercel version, see api/index.py instead.
 
 Run it with:  .venv/bin/python bot.py
 """

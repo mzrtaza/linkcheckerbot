@@ -1,7 +1,7 @@
 """
 The brain of the bot, shared by both ways of running it:
   - bot.py          runs all the time (your Mac, Railway, Heroku)
-  - api/telegram.py wakes up per message (Vercel, free)
+  - api/index.py wakes up per message (Vercel, free)
 
 check_link(url) runs every check and returns the reply text.
 """

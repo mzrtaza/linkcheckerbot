@@ -1,7 +1,7 @@
 {
   "regions": ["lhr1"],
+  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }],
   "functions": {
-    "api/telegram.py": { "maxDuration": 120, "includeFiles": "*.py" },
-    "api/setup.py": { "maxDuration": 30 }
+    "api/index.py": { "maxDuration": 120 }
   }
 }
