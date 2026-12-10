@@ -185,10 +185,50 @@ def _is_private_host(host: str) -> bool:
 
 # ---------------- 1. the address itself ----------------
 
+# Invisible characters that flip text direction (so "fdp.exe" displays as
+# "exe.pdf") or hide inside a word ("pay<invisible>pal").
+DIRECTION_CHARS = set("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u200e\u200f")
+INVISIBLE_CHARS = set("\u200b\u200c\u200d\u2060\ufeff\u00ad")
+
+# Query names sites use to pass you on to another address
+REDIRECT_PARAMS = {"q", "url", "u", "redirect", "redirect_uri", "redirect_url", "next",
+                   "target", "dest", "destination", "goto", "link", "continue", "return", "r"}
+
+
+def hidden_links(url: str) -> list[str]:
+    """Other addresses tucked inside this one, e.g. google.com/url?q=https://scam.top"""
+    from urllib.parse import parse_qsl, unquote
+    out = []
+    for key, value in parse_qsl(urlparse(url).query, keep_blank_values=False):
+        value = unquote(value)
+        if key.lower() in REDIRECT_PARAMS and value.lower().startswith(("http://", "https://", "www.")):
+            out.append(value if value.lower().startswith("http") else "https://" + value)
+    return out
+
+
 def address_flags(url: str) -> list[tuple[str, str]]:
     """Tricks in the link itself. Returns (strength, explanation) pairs.
-    strength is 'strong' or 'weak'."""
+    strength is 'strong', 'medium' or 'weak'."""
     flags = []
+
+    if any(ch in DIRECTION_CHARS for ch in url):
+        flags.append(("strong", "Contains a hidden character that reverses text, so the link "
+                                "can look like it ends in something safe (like .pdf) when it doesn't."))
+    if any(ch in INVISIBLE_CHARS for ch in url):
+        flags.append(("strong", "Contains invisible characters hidden inside the address."))
+    url = "".join(ch for ch in url if ch not in DIRECTION_CHARS and ch not in INVISIBLE_CHARS)
+
+    raw_host = (urlparse(url).hostname or "")
+    if any(ord(ch) > 127 for ch in raw_host):
+        flags.append(("strong", "Uses look-alike foreign letters in the address (for example a "
+                                "Russian 'а' instead of an English 'a')."))
+
+    for inner in hidden_links(url):
+        flags.append(("medium", f"Passes you on to a different website: {urlparse(inner).hostname}"))
+        for f in address_flags(inner):
+            if f not in flags:
+                flags.append(f)
+
     p = urlparse(url)
     host = (p.hostname or "").lower()
     words = [w for w in re.split(r"[.\-]", host) if w]
@@ -200,7 +240,7 @@ def address_flags(url: str) -> list[tuple[str, str]]:
         flags.append(("strong", "Uses a bare number (IP address) instead of a website name."))
     except ValueError:
         pass
-    if "xn--" in host:
+    if "xn--" in host and not any("foreign letters" in f for _, f in flags):
         flags.append(("strong", "Uses look-alike foreign letters in the address."))
     if "@" in p.netloc:
         flags.append(("strong", "Has an @ in the address, an old trick to hide the real site."))
