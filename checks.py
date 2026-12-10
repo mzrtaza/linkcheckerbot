@@ -223,7 +223,10 @@ def address_flags(url: str) -> list[tuple[str, str]]:
         flags.append(("strong", "Uses look-alike foreign letters in the address (for example a "
                                 "Russian 'а' instead of an English 'a')."))
 
+    outer_site = base_domain(urlparse(url).hostname or "")
     for inner in hidden_links(url):
+        if base_domain(urlparse(inner).hostname or "") == outer_site:
+            continue  # google.com -> mail.google.com is fine
         flags.append(("medium", f"Passes you on to a different website: {urlparse(inner).hostname}"))
         for f in address_flags(inner):
             if f not in flags:
