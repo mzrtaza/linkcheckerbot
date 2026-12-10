@@ -77,9 +77,18 @@ Fill in `.env` (instructions are inside it), then run:
 
 Everyone sends the bot `/myid`. Put all the IDs in `ALLOWED_USER_IDS` and restart.
 
-## Run it 24/7
+## Run it 24/7 for free (Vercel)
 
-Your Mac sleeps, so for family use, host it. On Railway: new project → deploy from your GitHub repo → add the same variables from `.env` under Variables. The `Procfile` tells Railway to run `python bot.py`.
+On Vercel the bot doesn't run all the time. Telegram wakes it up for each message (`api/telegram.py`), so it fits Vercel's free plan.
+
+1. Vercel project → Settings → Environment Variables. Add the same names as in `.env.example` (at least `TELEGRAM_TOKEN` and `ANTHROPIC_API_KEY`).
+2. Deployments → latest → Redeploy, so it picks up the variables.
+3. Open `https://<your-project>.vercel.app/api/setup` once. This connects Telegram to the bot.
+4. Send your bot `/myid`, add the number to `ALLOWED_USER_IDS`, and redeploy.
+
+Errors show under the project's Logs tab.
+
+Running on your Mac instead (`python bot.py`) still works, but stop the Vercel one first, because Telegram can only send messages to one of them. To switch back from Vercel, open `https://api.telegram.org/bot<TOKEN>/deleteWebhook`.
 
 ## Costs
 

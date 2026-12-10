@@ -1,0 +1,6 @@
+{
+  "functions": {
+    "api/telegram.py": { "maxDuration": 120, "includeFiles": "*.py" },
+    "api/setup.py": { "maxDuration": 30 }
+  }
+}
