@@ -118,8 +118,9 @@ def plain_reply(r: dict) -> str:
 
 
 def footer(r: dict) -> str:
-    parts = [f"{name} {result}" for name, result in r["checks_run"].items()]
-    out = "Checked: " + " · ".join(parts)
+    # only list the checks that actually ran
+    parts = [f"{name} {result}" for name, result in r["checks_run"].items() if result]
+    out = ("Checked: " + " · ".join(parts)) if parts else "Blocklists couldn't be reached this time."
     if r["google_flagged"]:
         out += "\nAdvisory provided by Google"  # Google's rules require this line
     return out

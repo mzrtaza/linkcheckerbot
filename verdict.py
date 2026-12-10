@@ -76,9 +76,10 @@ async def scan(url: str) -> dict:
     if page["error"]:
         flags.append(("medium", page["error"]))
 
-    checks_that_ran = [x for x in (gsb, vt, haus, dns_block) if x is not None]
-    if not checks_that_ran:
-        flags.append(("medium", "Couldn't reach any of the blocklists, so this was only a partial check."))
+    # Google and VirusTotal are the big blocklists. Without at least one of
+    # them, a clean result isn't trustworthy, so never call it clear.
+    if gsb is None and vt is None:
+        flags.append(("medium", "Couldn't check Google's or VirusTotal's lists of known bad sites, so this was only a partial check."))
 
     # ---- rules ----
     strong = [f for s, f in flags if s == "strong"]
@@ -113,11 +114,11 @@ async def scan(url: str) -> dict:
         "page_text": page["text"],
         "is_download": page["is_download"],
         "checks_run": {
-            "Google": "listed" if gsb else ("clear" if gsb == [] else "skipped"),
+            "Google": "listed" if gsb else ("clear" if gsb == [] else None),
             "VirusTotal": (f"{vt['malicious']}/{vt['engines']}" if vt and vt.get("known")
-                           else ("never seen" if vt else "skipped")),
-            "URLhaus": "listed" if haus else ("clear" if haus is False else "skipped"),
-            "Security DNS": ("blocked" if dns_block else "clear") if dns_block is not None else "skipped",
+                           else ("never seen" if vt else None)),
+            "URLhaus": "listed" if haus else ("clear" if haus is False else None),
+            "Security DNS": ("blocked" if dns_block else "clear") if dns_block is not None else None,
         },
         "google_flagged": bool(gsb),
     }
