@@ -23,7 +23,11 @@ from checks import find_links
 from verdict import higher, scan
 
 load_dotenv()
-logging.basicConfig(filename="bot.log", format="%(asctime)s %(levelname)s %(message)s", level=logging.INFO)
+logging.basicConfig(
+    format="%(asctime)s %(levelname)s %(message)s",
+    level=logging.INFO,
+    handlers=[logging.FileHandler("bot.log"), logging.StreamHandler()],  # file + Railway's log screen
+)
 logging.getLogger("httpx").setLevel(logging.WARNING)  # keeps API keys out of the log
 log = logging.getLogger("linkbot")
 
