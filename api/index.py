@@ -29,17 +29,33 @@ API = f"https://api.telegram.org/bot{TOKEN}"
 SECRET = hashlib.sha256(("linkbot" + TOKEN).encode()).hexdigest()[:32]
 
 
-async def send(chat_id: int, text: str):
+async def send(chat_id: int, text: str) -> int | None:
+    """Send a message and return its id (so it can be edited later)."""
     async with httpx.AsyncClient(timeout=15) as c:
-        await c.post(f"{API}/sendMessage", json={
+        r = await c.post(f"{API}/sendMessage", json={
             "chat_id": chat_id, "text": text,
+            "link_preview_options": {"is_disabled": True},
+        })
+        return r.json().get("result", {}).get("message_id")
+
+
+async def edit(chat_id: int, message_id: int, text: str):
+    async with httpx.AsyncClient(timeout=15) as c:
+        await c.post(f"{API}/editMessageText", json={
+            "chat_id": chat_id, "message_id": message_id, "text": text,
             "link_preview_options": {"is_disabled": True},
         })
 
 
-async def typing(chat_id: int):
+async def keep_typing(chat_id: int):
+    """Telegram's "typing..." only lasts ~5 seconds, so repeat it until cancelled."""
     async with httpx.AsyncClient(timeout=10) as c:
-        await c.post(f"{API}/sendChatAction", json={"chat_id": chat_id, "action": "typing"})
+        while True:
+            try:
+                await c.post(f"{API}/sendChatAction", json={"chat_id": chat_id, "action": "typing"})
+            except httpx.HTTPError:
+                pass
+            await asyncio.sleep(4)
 
 
 async def handle(update: dict):
@@ -65,13 +81,19 @@ async def handle(update: dict):
         await send(chat_id, core.NO_LINK_TEXT)
         return
     for url in links:
-        await typing(chat_id)
+        status = await send(chat_id, core.CHECKING_TEXT)
+        typing = asyncio.create_task(keep_typing(chat_id))
         try:
             reply = await core.check_link(url)
         except Exception:
             core.log.exception("Check failed for %s", url)
-            reply = f"Something went wrong checking {url}. Treat it as unsafe until you're sure."
-        await send(chat_id, reply)
+            reply = "Something went wrong checking that link. Treat it as unsafe until you're sure."
+        finally:
+            typing.cancel()
+        if status:
+            await edit(chat_id, status, reply)  # swap "Checking..." for the result
+        else:
+            await send(chat_id, reply)
 
 
 class handler(BaseHTTPRequestHandler):

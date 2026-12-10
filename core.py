@@ -30,6 +30,7 @@ START_TEXT = (
     "I never open links in a real browser, so checking is safe. Send /myid to get "
     "your ID so you can be added."
 )
+CHECKING_TEXT = "🔍 Checking that link… this takes about 20 seconds."
 NO_LINK_TEXT = "I couldn't find a link in that. Send me the link or the whole message."
 PRIVATE_TEXT = "Sorry, this bot is private."
 

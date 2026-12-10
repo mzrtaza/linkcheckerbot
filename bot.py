@@ -5,6 +5,7 @@ For the free Vercel version, see api/index.py instead.
 Run it with:  .venv/bin/python bot.py
 """
 
+import asyncio
 import logging
 
 from dotenv import load_dotenv
@@ -44,13 +45,22 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await msg.reply_text(core.NO_LINK_TEXT)
         return
     for url in links:
-        await context.bot.send_chat_action(msg.chat_id, ChatAction.TYPING)
+        status = await msg.reply_text(core.CHECKING_TEXT)
+
+        async def keep_typing():
+            while True:
+                await context.bot.send_chat_action(msg.chat_id, ChatAction.TYPING)
+                await asyncio.sleep(4)
+
+        typing = asyncio.create_task(keep_typing())
         try:
             reply = await core.check_link(url)
         except Exception:
             core.log.exception("Check failed for %s", url)
-            reply = f"Something went wrong checking {url}. Treat it as unsafe until you're sure."
-        await msg.reply_text(reply, disable_web_page_preview=True)
+            reply = "Something went wrong checking that link. Treat it as unsafe until you're sure."
+        finally:
+            typing.cancel()
+        await status.edit_text(reply, disable_web_page_preview=True)
 
 
 def main():
