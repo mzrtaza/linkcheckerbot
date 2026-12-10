@@ -92,7 +92,11 @@ class handler(BaseHTTPRequestHandler):
         self.wfile.write(b"ok")
 
     def do_GET(self):
-        if self.path.startswith("/api/setup"):
+        # Vercel renames every address to /api/index, so the original one
+        # comes through as ?route=... (and in some headers as a backup).
+        original = " ".join([self.path, self.headers.get("x-matched-path", ""),
+                             self.headers.get("x-forwarded-uri", "")])
+        if "setup" in original:
             return self.connect_telegram()
         self._reply("Link checker bot is awake. Open /api/setup to connect Telegram.")
 
