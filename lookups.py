@@ -17,12 +17,14 @@ key set, so one broken service never stops the bot.
 """
 
 import base64
+import logging
 import os
 from datetime import datetime, timezone
 
 import httpx
 
 TIMEOUT = 10
+log = logging.getLogger("linkbot")
 
 
 def _client(**kw):
@@ -40,12 +42,16 @@ async def google_safe_browsing(urls: list[str]) -> list[str] | None:
     try:
         async with _client() as c:
             r = await c.get("https://safebrowsing.googleapis.com/v5/urls:search", params=params)
-            r.raise_for_status()
+            if r.status_code != 200:
+                # Google's error text never includes the key itself
+                log.warning("Google Safe Browsing error %s: %s", r.status_code, r.text[:400])
+                return None
             found = set()
             for t in r.json().get("threats", []):
                 found.update(t.get("threatTypes", []))
             return sorted(found)
-    except Exception:
+    except Exception as e:
+        log.warning("Google Safe Browsing failed: %s", type(e).__name__)
         return None
 
 
