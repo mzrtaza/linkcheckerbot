@@ -33,13 +33,70 @@ def _client(**kw):
 
 # ---------------- blocklists ----------------
 
+# Google's v5 API replies in protobuf (a compact binary format), not JSON.
+# The reply is: repeated ThreatUrl threats = 1; each ThreatUrl has
+# string url = 1 and repeated ThreatType threat_types = 2.
+GSB_TYPES = {1: "MALWARE", 2: "SOCIAL_ENGINEERING", 3: "UNWANTED_SOFTWARE",
+             4: "POTENTIALLY_HARMFUL_APPLICATION"}
+
+
+def _varint(buf: bytes, i: int) -> tuple[int, int]:
+    n = shift = 0
+    while True:
+        b = buf[i]
+        i += 1
+        n |= (b & 0x7F) << shift
+        if not b & 0x80:
+            return n, i
+        shift += 7
+
+
+def _fields(buf: bytes):
+    """Yield (field_number, wire_type, value) from a protobuf message."""
+    i = 0
+    while i < len(buf):
+        key, i = _varint(buf, i)
+        field, wire = key >> 3, key & 7
+        if wire == 0:
+            val, i = _varint(buf, i)
+        elif wire == 2:
+            size, i = _varint(buf, i)
+            val, i = buf[i:i + size], i + size
+        elif wire == 1:
+            val, i = buf[i:i + 8], i + 8
+        elif wire == 5:
+            val, i = buf[i:i + 4], i + 4
+        else:
+            raise ValueError("unknown wire type")
+        yield field, wire, val
+
+
+def parse_gsb_reply(buf: bytes) -> list[str]:
+    found = set()
+    for field, wire, val in _fields(buf):
+        if field != 1 or wire != 2:
+            continue  # field 2 is just the cache time
+        for f2, w2, v2 in _fields(val):
+            if f2 != 2:
+                continue
+            if w2 == 0:  # one type
+                found.add(GSB_TYPES.get(v2, f"TYPE_{v2}"))
+            elif w2 == 2:  # several types packed together
+                j = 0
+                while j < len(v2):
+                    t, j = _varint(v2, j)
+                    found.add(GSB_TYPES.get(t, f"TYPE_{t}"))
+        if not found:
+            found.add("UNSAFE")  # listed, type unknown: still a hit
+    return sorted(found)
+
+
 async def google_safe_browsing(urls: list[str]) -> list[str] | None:
     """Returns threat types found ([] = not listed). Free for non-commercial use."""
     key = os.getenv("GOOGLE_SAFE_BROWSING_KEY")
     if not key:
         return None
-    # alt=json: ask for a normal JSON answer (v5 can otherwise reply in binary protobuf)
-    params = [("key", key), ("alt", "json")] + [("urls", u) for u in urls[:50]]
+    params = [("key", key)] + [("urls", u) for u in urls[:50]]
     try:
         async with _client() as c:
             r = await c.get("https://safebrowsing.googleapis.com/v5/urls:search", params=params)
@@ -47,15 +104,12 @@ async def google_safe_browsing(urls: list[str]) -> list[str] | None:
                 # Google's error text never includes the key itself
                 log.warning("Google Safe Browsing error %s: %s", r.status_code, r.text[:400])
                 return None
-            try:
-                data = r.json()
-            except ValueError:
-                log.warning("Google Safe Browsing sent a non-JSON reply (%s)", r.headers.get("content-type"))
-                return None
-            found = set()
-            for t in data.get("threats", []):
-                found.update(t.get("threatTypes", []))
-            return sorted(found)
+            if "json" in r.headers.get("content-type", ""):
+                found = set()
+                for t in r.json().get("threats", []):
+                    found.update(t.get("threatTypes", []))
+                return sorted(found)
+            return parse_gsb_reply(r.content)
     except Exception as e:
         log.warning("Google Safe Browsing failed: %s", type(e).__name__)
         return None

@@ -107,7 +107,7 @@ RISKY_TLDS = {
 WORDY_BRANDS = {"apple", "amazon", "outlook", "nationwide", "halifax", "santander",
                 "hermes", "google", "starling", "yodel", "evri", "dpd", "nhs", "tfl"}
 
-DANGEROUS_FILES = (".apk", ".exe", ".msi", ".scr", ".bat", ".dmg", ".pkg",
+DANGEROUS_FILES = (".apk", ".exe", ".com", ".msi", ".scr", ".bat", ".dmg", ".pkg",
                    ".zip", ".rar", ".7z", ".iso", ".js", ".vbs", ".lnk")
 
 URL_RE = re.compile(
