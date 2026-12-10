@@ -174,8 +174,8 @@ def _undo_lookalikes(s: str) -> str:
 def _is_private_host(host: str) -> bool:
     try:
         infos = socket.getaddrinfo(host, None)
-    except socket.gaierror:
-        return False
+    except (OSError, UnicodeError):
+        return False  # doesn't exist / can't be looked up; the fetch will report it
     for info in infos:
         ip = ipaddress.ip_address(info[4][0])
         if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
@@ -423,9 +423,18 @@ def _read_page(got: dict) -> dict:
     return page
 
 
+async def _safe_get(url: str, user_agent: str) -> dict:
+    """_get, but any unexpected crash becomes "couldn't open it" instead of
+    stopping every other check."""
+    try:
+        return await _get(url, user_agent)
+    except Exception as e:
+        return {"chain": [url], "final_url": url, "error": f"Couldn't open it ({type(e).__name__})."}
+
+
 async def follow_and_read(url: str) -> dict:
     """Open the link as an iPhone, and again as a computer to spot cloaking."""
-    phone, desktop = await asyncio.gather(_get(url, PHONE_UA), _get(url, DESKTOP_UA))
+    phone, desktop = await asyncio.gather(_safe_get(url, PHONE_UA), _safe_get(url, DESKTOP_UA))
     page = _read_page(phone) if not phone["error"] else {"title": None, "text": "", "flags": [], "is_download": False}
 
     # Cloaking: scam sites often show phones the scam and computers something harmless.
