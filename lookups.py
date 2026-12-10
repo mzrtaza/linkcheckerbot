@@ -38,7 +38,8 @@ async def google_safe_browsing(urls: list[str]) -> list[str] | None:
     key = os.getenv("GOOGLE_SAFE_BROWSING_KEY")
     if not key:
         return None
-    params = [("key", key)] + [("urls", u) for u in urls[:50]]
+    # alt=json: ask for a normal JSON answer (v5 can otherwise reply in binary protobuf)
+    params = [("key", key), ("alt", "json")] + [("urls", u) for u in urls[:50]]
     try:
         async with _client() as c:
             r = await c.get("https://safebrowsing.googleapis.com/v5/urls:search", params=params)
@@ -46,8 +47,13 @@ async def google_safe_browsing(urls: list[str]) -> list[str] | None:
                 # Google's error text never includes the key itself
                 log.warning("Google Safe Browsing error %s: %s", r.status_code, r.text[:400])
                 return None
+            try:
+                data = r.json()
+            except ValueError:
+                log.warning("Google Safe Browsing sent a non-JSON reply (%s)", r.headers.get("content-type"))
+                return None
             found = set()
-            for t in r.json().get("threats", []):
+            for t in data.get("threats", []):
                 found.update(t.get("threatTypes", []))
             return sorted(found)
     except Exception as e:
